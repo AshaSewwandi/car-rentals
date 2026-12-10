@@ -5,6 +5,8 @@ namespace App\Http\Controllers\BusinessFinance;
 use App\Http\Controllers\Controller;
 use App\Models\BusinessFinance\ReserveFund;
 use App\Models\BusinessFinance\ReserveMovement;
+use App\Models\BusinessFinance\VehiclePlan;
+use App\Services\BusinessFinance\DashboardService;
 use App\Models\VehicleMaintenance;
 use App\Services\BusinessFinance\BusinessVehicles;
 use App\Services\BusinessFinance\Period;
@@ -14,15 +16,17 @@ use Illuminate\Validation\Rule;
 
 class ReserveController extends Controller
 {
-    public function index(Request $request, ReserveBalanceService $reserves, BusinessVehicles $businessVehicles)
+    public function index(Request $request, ReserveBalanceService $reserves, BusinessVehicles $businessVehicles, DashboardService $dashboard)
     {
+        $full = $request->query('view') === 'full';
         $request->merge(['month' => $request->input('month', '')]);
-        $period = Period::fromRequest($request);
+        $period = $full ? Period::fromRequest($request) : new Period(now()->year);
         $summary = $reserves->summary($period);
 
         $movements = ReserveMovement::query()
             ->with(['fund', 'vehicle', 'maintenance', 'creator'])
-            ->whereBetween('date', [$period->start()->toDateString(), $period->end()->toDateString()])
+            ->when($full, fn ($q) => $q->whereBetween('date', [$period->start()->toDateString(), $period->end()->toDateString()]))
+            ->when(!$full, fn ($q) => $q->limit(15))
             ->orderByDesc('date')
             ->orderByDesc('id')
             ->get();
@@ -33,13 +37,62 @@ class ReserveController extends Controller
             ->limit(100)
             ->get();
 
-        return view('business-finance.reserves.index', [
+        $data = [
             'period' => $period,
             'summary' => $summary,
             'movements' => $movements,
             'vehicles' => $businessVehicles->all(),
             'linkablePayments' => $linkablePayments,
+        ];
+
+        if ($full) {
+            return view('business-finance.reserves.full', $data);
+        }
+
+        return view('business-finance.reserves.simple', $data + [
+            'goals' => $this->goals($summary, $dashboard),
+            'businessCash' => $dashboard->businessCash(),
         ]);
+    }
+
+    /**
+     * Plain-language goal for each fund: what it is for, how much it should
+     * hold, and roughly how much to put in each month.
+     */
+    private function goals($summary, DashboardService $dashboard): array
+    {
+        $upcoming = $dashboard->upcomingPayments(12);
+        $emergency = $dashboard->emergencyBuffer();
+        $plan = VehiclePlan::query()->where('status', '!=', 'purchased')->orderBy('id')->first();
+
+        $goals = [];
+        foreach ($summary as $line) {
+            $key = $line['fund']->key;
+            $bills = $upcoming->where('fund', $key)->values();
+
+            $goals[$key] = match ($key) {
+                'emergency' => [
+                    'goal' => $emergency['target'],
+                    'per_month' => $emergency['per_month'],
+                    'next' => null,
+                    'goal_note' => $emergency['is_set'] ? 'Your chosen minimum' : 'Suggested from your repair history',
+                ],
+                'growth' => [
+                    'goal' => $plan ? (float) $plan->down_payment : null,
+                    'per_month' => $line['fund']->monthly_target !== null ? (float) $line['fund']->monthly_target : null,
+                    'next' => null,
+                    'goal_note' => $plan ? 'Down payment for ' . $plan->name : null,
+                ],
+                default => [
+                    'goal' => $bills->isNotEmpty() ? (float) $bills->sum('amount') : null,
+                    'per_month' => $bills->isNotEmpty() ? (float) $bills->where('overdue', false)->sum('per_month') + (float) $bills->where('overdue', true)->sum('to_hold') : null,
+                    'next' => $bills->first(),
+                    'goal_note' => $bills->isNotEmpty() ? 'Bills in the next 12 months' : null,
+                ],
+            };
+        }
+
+        return $goals;
     }
 
     public function storeMovement(Request $request, ReserveBalanceService $reserves, BusinessVehicles $businessVehicles)
@@ -67,7 +120,10 @@ class ReserveController extends Controller
     public function destroyMovement(ReserveMovement $movement, ReserveBalanceService $reserves)
     {
         if (\App\Models\BusinessFinance\OwnerDrawing::query()->where('reserve_movement_id', $movement->id)->exists()) {
-            return back()->with('error', 'This withdrawal belongs to an owner withdrawal. Delete it from the Owner withdrawals page.');
+            return back()->with('error', 'This withdrawal belongs to an owner withdrawal. Delete it from the Personal Money page.');
+        }
+        if (\App\Models\BusinessFinance\OwnerRepayment::query()->where('reserve_movement_id', $movement->id)->exists()) {
+            return back()->with('error', 'This entry is money the owner put back. Delete it from the Personal Money page.');
         }
 
         $reserves->delete($movement);

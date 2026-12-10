@@ -11,13 +11,16 @@ use Illuminate\Http\Request;
 
 class GrowthController extends Controller
 {
-    public function index(GrowthPlanner $planner, BusinessVehicles $businessVehicles)
+    public function index(\Illuminate\Http\Request $request, GrowthPlanner $planner, BusinessVehicles $businessVehicles)
     {
+        // Simple view by default; ?view=full shows every figure and all plan actions.
+        $template = $request->query('view') === 'full' ? 'business-finance.growth.index' : 'business-finance.growth.simple';
+
         $analysis = $planner->analysis();
         $growth = $planner->growthFund();
         $plans = $planner->plans();
 
-        return view('business-finance.growth.index', [
+        return view($template, [
             'allVehicles' => $businessVehicles->all(),
             'analysis' => $analysis,
             'growth' => $growth,

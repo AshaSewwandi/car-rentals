@@ -36,7 +36,7 @@
         <div class="bf-kpi-note">Covers the payments known for the next 12 months{{ $emergency['short'] > 0 ? ' and refills the emergency fund within ' . \App\Services\BusinessFinance\DashboardService::EMERGENCY_REBUILD_MONTHS . ' months' : '' }}, if you start this month.</div>
       </div>
       <div class="col-12 col-md-3 bf-scope">
-        Move the money into the matching fund on <a href="{{ route('business-finance.reserves.index') }}">Business Reserves</a> (Emergency, Insurance, Licence or Repairs reserve) so it is not spent by mistake.
+        Move the money into the matching fund on <a href="{{ route('business-finance.reserves.index') }}">Savings Funds</a> (Emergency, Insurance, Licence or Repairs reserve) so it is not spent by mistake.
       </div>
     </div>
 
@@ -68,7 +68,7 @@
         @else
           Suggested target: the bigger of your largest repair in the last 12 months
           @if($largest)(LKR {{ Money::whole($largest->amount) }}, {{ $largest->part_name }}, {{ $largest->service_date->format('M Y') }})@endif
-          or 3 months of repair costs (LKR {{ Money::whole($emergency['three_month_repairs']) }}). Set your own by editing the emergency reserve's low-balance alert on Business Reserves.
+          or 3 months of repair costs (LKR {{ Money::whole($emergency['three_month_repairs']) }}). Set your own by editing the emergency reserve's low-balance alert on Savings Funds (full details).
         @endif
         @if($emergency['short'] > 0) Top up LKR {{ Money::whole($emergency['per_month']) }} a month for {{ \App\Services\BusinessFinance\DashboardService::EMERGENCY_REBUILD_MONTHS }} months to refill it. @endif
       </div>

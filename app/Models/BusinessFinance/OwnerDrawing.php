@@ -14,12 +14,30 @@ class OwnerDrawing extends Model
 {
     protected $table = 'bf_owner_drawings';
 
-    protected $fillable = ['date', 'amount', 'source', 'reserve_fund_id', 'reserve_movement_id', 'purpose', 'note', 'created_by'];
+    protected $fillable = ['date', 'amount', 'source', 'reserve_fund_id', 'reserve_movement_id', 'purpose', 'to_repay', 'note', 'created_by'];
 
     protected $casts = [
         'date' => 'date',
         'amount' => 'decimal:2',
+        'to_repay' => 'boolean',
     ];
+
+    public function repayments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(OwnerRepayment::class, 'owner_drawing_id');
+    }
+
+    /** Amount put back against this withdrawal so far. */
+    public function repaid(): float
+    {
+        return (float) $this->repayments->sum('amount');
+    }
+
+    /** Still to put back (0 unless it was marked as a loan). */
+    public function outstanding(): float
+    {
+        return $this->to_repay ? max(0, (float) $this->amount - $this->repaid()) : 0.0;
+    }
 
     public function fund(): BelongsTo
     {

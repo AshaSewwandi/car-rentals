@@ -64,18 +64,42 @@ class GrowthPlanner
         })->values();
 
         $vehicleMonths = max(1, (int) $pl['total']['active_months']);
-        $drawings = (float) $this->profitLoss->ownerDrawings($period)->sum('amount');
+        $drawings = $this->profitLoss->netOwnerDrawings($period);
         $monthsInPeriod = count($period->months());
+        $cashGain = $pl['total']['cash_net'] / $monthsInPeriod;
+        $drawingsPerMonth = $drawings / $monthsInPeriod;
+        $savingMonths = $monthsInPeriod;
+
+        // After a fresh start, how much the business can save comes only from
+        // full months since the fresh start - never from the old history.
+        $fresh = FreshStart::date();
+        if ($fresh) {
+            $lastFull = CarbonImmutable::today()->startOfMonth()->subMonth();
+            $savingMonths = $fresh->startOfMonth()->lessThanOrEqualTo($lastFull)
+                ? (int) $fresh->startOfMonth()->diffInMonths($lastFull) + 1
+                : 0;
+            if ($savingMonths > 0) {
+                $since = Period::between($fresh->format('Y-m'), $lastFull->format('Y-m'));
+                $cashGain = $this->profitLoss->build($vehicles, $since)['total']['cash_net'] / $savingMonths;
+                $drawingsPerMonth = $this->profitLoss->netOwnerDrawings($since) / $savingMonths;
+            } else {
+                $cashGain = 0.0;
+                $drawingsPerMonth = 0.0;
+            }
+        }
 
         return [
             'period' => $period,
+            'history' => $pl['history'],
+            'fresh_start' => $fresh,
+            'saving_months' => $savingMonths,
             'rows' => $rows,
             'total' => $pl['total'],
             'avg_running_per_vehicle' => $pl['total']['operating'] / $vehicleMonths,
             'avg_rent_per_vehicle' => $pl['total']['earned'] / $vehicleMonths,
-            'avg_monthly_cash_gain' => $pl['total']['cash_net'] / $monthsInPeriod,
-            'avg_monthly_drawings' => $drawings / $monthsInPeriod,
-            'avg_monthly_cash_kept' => ($pl['total']['cash_net'] - $drawings) / $monthsInPeriod,
+            'avg_monthly_cash_gain' => $cashGain,
+            'avg_monthly_drawings' => $drawingsPerMonth,
+            'avg_monthly_cash_kept' => $cashGain - $drawingsPerMonth,
         ];
     }
 
@@ -231,6 +255,7 @@ class GrowthPlanner
                 'reserve_fund_id' => $data['source'] === 'reserve' ? $data['reserve_fund_id'] : null,
                 'reserve_movement_id' => $movementId,
                 'purpose' => $data['purpose'],
+                'to_repay' => !empty($data['to_repay']),
                 'note' => $data['note'] ?? null,
                 'created_by' => $userId,
             ]);
@@ -244,6 +269,48 @@ class GrowthPlanner
                 ReserveMovement::query()->whereKey($drawing->reserve_movement_id)->delete();
             }
             $drawing->delete();
+        });
+    }
+
+    /**
+     * The owner puts money back into the business: into business cash, or back
+     * into a savings fund (recorded as a contribution to that fund).
+     */
+    public function recordRepayment(array $data, ?int $userId): \App\Models\BusinessFinance\OwnerRepayment
+    {
+        return DB::transaction(function () use ($data, $userId) {
+            $movementId = null;
+            if ($data['destination'] === 'reserve') {
+                $movementId = ReserveMovement::create([
+                    'reserve_fund_id' => $data['reserve_fund_id'],
+                    'date' => $data['date'],
+                    'type' => 'contribution',
+                    'amount' => $data['amount'],
+                    'note' => 'Owner put money back',
+                    'created_by' => $userId,
+                ])->id;
+            }
+
+            return \App\Models\BusinessFinance\OwnerRepayment::create([
+                'owner_drawing_id' => $data['owner_drawing_id'] ?? null,
+                'date' => $data['date'],
+                'amount' => $data['amount'],
+                'destination' => $data['destination'],
+                'reserve_fund_id' => $data['destination'] === 'reserve' ? $data['reserve_fund_id'] : null,
+                'reserve_movement_id' => $movementId,
+                'note' => $data['note'] ?? null,
+                'created_by' => $userId,
+            ]);
+        });
+    }
+
+    public function deleteRepayment(\App\Models\BusinessFinance\OwnerRepayment $repayment): void
+    {
+        DB::transaction(function () use ($repayment) {
+            if ($repayment->reserve_movement_id) {
+                ReserveMovement::query()->whereKey($repayment->reserve_movement_id)->delete();
+            }
+            $repayment->delete();
         });
     }
 

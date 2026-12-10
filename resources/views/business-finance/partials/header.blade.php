@@ -1,3 +1,4 @@
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 {{-- Shared header, sub-navigation and styles for R&A Business Finance pages. --}}
 <style>
   .bf-page {
@@ -77,10 +78,19 @@
     <a href="{{ route('business-finance.vehicles.show', $v->id) }}" class="{{ request()->routeIs('business-finance.vehicles.show') && (int) request()->route('vehicle') === $v->id ? 'active' : '' }}">{{ $v->plate_no }}</a>
   @endforeach
   <a href="{{ route('business-finance.renewals.index') }}" class="{{ request()->routeIs('business-finance.renewals.*') ? 'active' : '' }}">Insurance &amp; Licence</a>
-  <a href="{{ route('business-finance.reserves.index') }}" class="{{ request()->routeIs('business-finance.reserves.*') ? 'active' : '' }}">Business Reserves</a>
-  <a href="{{ route('business-finance.growth.index') }}" class="{{ request()->routeIs('business-finance.growth.*') ? 'active' : '' }}">Profit Analysis &amp; New Vehicles</a>
-  <a href="{{ route('business-finance.drawings.index') }}" class="{{ request()->routeIs('business-finance.drawings.*') ? 'active' : '' }}">Owner Withdrawals</a>
+  <a href="{{ route('business-finance.reserves.index') }}" class="{{ request()->routeIs('business-finance.reserves.*') ? 'active' : '' }}">Savings Funds</a>
+  <a href="{{ route('business-finance.growth.index') }}" class="{{ request()->routeIs('business-finance.growth.*') ? 'active' : '' }}">Grow the Business</a>
+  <a href="{{ route('business-finance.drawings.index') }}" class="{{ request()->routeIs('business-finance.drawings.*') ? 'active' : '' }}">Personal Money</a>
 </nav>
+
+@php $bfFresh = \App\Services\BusinessFinance\FreshStart::date(); @endphp
+@if($bfFresh && isset($period))
+  @if(\App\Services\BusinessFinance\FreshStart::isHistory($period))
+    <div class="alert alert-secondary py-2 small"><i class="bi bi-clock-history"></i> <strong>History.</strong> This period is before the fresh start on {{ $bfFresh->format('d M Y') }}. It is kept for your records and is not part of the new business figures.</div>
+  @elseif($period->start()->lessThan($bfFresh))
+    <div class="alert alert-primary py-2 small">Counting from the <strong>fresh start on {{ $bfFresh->format('d M Y') }}</strong>. Earlier records in this period are history and are not included.</div>
+  @endif
+@endif
 
 @if($errors->any())
   <div class="alert alert-danger">

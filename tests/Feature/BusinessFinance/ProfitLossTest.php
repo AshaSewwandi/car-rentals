@@ -165,4 +165,35 @@ class ProfitLossTest extends BusinessFinanceTestCase
             $this->assertSame($expected, ExpenseClassifier::classify($description), $description);
         }
     }
+
+    public function test_late_rent_is_earned_in_its_rent_month_and_cash_in_the_month_received(): void
+    {
+        // April rent, due 5 April, paid 20 May (45 days late).
+        $this->payment($this->rental($this->v8043), '2026-04', 60000, 60000, '2026-05-20');
+
+        $april = $this->pl(new Period(2026, 4))['total'];
+        $may = $this->pl(new Period(2026, 5));
+
+        $this->assertEqualsWithDelta(60000, $april['earned'], 0.001);
+        $this->assertEqualsWithDelta(0, $april['cash_in'], 0.001);
+
+        $this->assertEqualsWithDelta(0, $may['total']['earned'], 0.001);
+        $this->assertEqualsWithDelta(60000, $may['total']['cash_in'], 0.001);
+        $this->assertEqualsWithDelta(60000, $may['total']['late_cash_in'], 0.001);
+
+        // The May list shows the April payment, marked as late rent for an earlier month.
+        $row = $may['payments']->first();
+        $this->assertSame('2026-04', $row->month);
+        $this->assertTrue($row->bf_paid_for_earlier_month);
+        $this->assertSame(45, $row->bf_days_late);
+        $this->assertSame('paid', $row->bf_status);
+    }
+
+    public function test_days_late_counts_to_today_while_unpaid_and_zero_when_on_time(): void
+    {
+        $this->assertSame(0, ProfitLossService::daysLate('2026-06-05', '2026-06-05', true, '2026-06-15'));
+        $this->assertSame(0, ProfitLossService::daysLate('2026-06-05', '2026-06-01', true, '2026-06-15'));
+        $this->assertSame(10, ProfitLossService::daysLate('2026-06-05', null, false, '2026-06-15'));
+        $this->assertSame(0, ProfitLossService::daysLate('2026-06-20', null, false, '2026-06-15'));
+    }
 }

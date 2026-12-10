@@ -12,6 +12,7 @@ class DashboardService
     public function __construct(
         private readonly BusinessVehicles $businessVehicles,
         private readonly ReserveBalanceService $reserves,
+        private readonly ProfitLossService $profitLoss,
     ) {
     }
 
@@ -53,16 +54,30 @@ class DashboardService
             }
         }
 
+        $freshStart = FreshStart::date();
+        $unpaid = fn () => Payment::query()
+            ->join('rentals', 'rentals.id', '=', 'payments.rental_id')
+            ->whereIn('rentals.vehicle_id', $this->businessVehicles->ids() ?: [0])
+            ->where('payments.due_date', '<', $today->toDateString())
+            ->whereRaw('COALESCE(payments.paid_amount, 0) < payments.amount')
+            ->selectRaw('COUNT(*) as n, SUM(payments.amount - COALESCE(payments.paid_amount, 0)) as total');
+        $old = $freshStart ? $unpaid()->where('payments.month', '<', $freshStart->format('Y-m'))->first() : null;
+
         $overdue = Payment::query()
             ->join('rentals', 'rentals.id', '=', 'payments.rental_id')
             ->whereIn('rentals.vehicle_id', $this->businessVehicles->ids() ?: [0])
             ->where('payments.due_date', '<', $today->toDateString())
             ->whereRaw('COALESCE(payments.paid_amount, 0) < payments.amount')
+            ->when($freshStart, fn ($q) => $q->where('payments.month', '>=', $freshStart->format('Y-m')))
             ->selectRaw('COUNT(*) as n, SUM(payments.amount - COALESCE(payments.paid_amount, 0)) as total')
             ->first();
 
         if ($overdue && (int) $overdue->n > 0) {
             $alerts[] = ['critical', 'Outstanding rent', "{$overdue->n} rental payment(s) past due, LKR " . number_format((float) $overdue->total, 2) . ' unpaid in total.'];
+        }
+
+        if ($freshStart && $old && (int) $old->n > 0) {
+            $alerts[] = ['info', 'Old unpaid rent (before the fresh start)', "{$old->n} payment(s), LKR " . number_format((float) $old->total, 2) . ' from before ' . $freshStart->format('d M Y') . '. Not part of the new figures; if a tenant pays it now, it counts as new income.'];
         }
 
         foreach ($reserveSummary->where('low', true) as $line) {
@@ -230,6 +245,42 @@ class DashboardService
                 'per_month' => $toHold / $monthsLeft,
             ];
         });
+    }
+
+    /**
+     * Business cash since the fresh start (null when no fresh start is set).
+     *
+     *   cash now  = opening cash + rent received - expenses paid - installments - owner withdrawals
+     *   reserves  = what is set aside in the reserve funds today
+     *   free cash = cash now - reserves
+     */
+    public function businessCash(): ?array
+    {
+        $start = FreshStart::date();
+        if (!$start) {
+            return null;
+        }
+
+        $today = CarbonImmutable::today();
+        $period = Period::between($start->format('Y-m'), max($start, $today)->format('Y-m'));
+        $total = $this->profitLoss->build($this->businessVehicles->all(), $period)['total'];
+        $drawings = $this->profitLoss->netOwnerDrawings($period);
+        $opening = FreshStart::openingCash();
+        $reserves = (float) $this->reserves->summary(new Period($today->year))->sum('current');
+
+        $cash = $opening + $total['cash_in'] - $total['cash_out'] - $total['finance_paid'] - $drawings;
+
+        return [
+            'start' => $start,
+            'opening' => $opening,
+            'cash_in' => $total['cash_in'],
+            'cash_out' => $total['cash_out'] + $total['finance_paid'],
+            'drawings' => $drawings,
+            'profit' => $total['mgmt_net'],
+            'cash' => $cash,
+            'reserves' => $reserves,
+            'free' => $cash - $reserves,
+        ];
     }
 
     /** Months over which an emergency-fund shortfall is built back up. */

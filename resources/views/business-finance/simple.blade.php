@@ -32,55 +32,7 @@
 @endphp
 
 @section('content')
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-<style>
-  .sf { --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --good: #059669; --bad: #dc2626; color: var(--ink); }
-  .sf a { text-decoration: none; }
-  .sf-hero {
-    background: linear-gradient(135deg, #0b1f4d 0%, #1d4ed8 100%);
-    border-radius: 1.25rem; padding: 1.5rem; color: #fff; margin-bottom: 1.25rem;
-    box-shadow: 0 12px 30px rgba(29, 78, 216, .25);
-  }
-  .sf-hero h1 { font-size: 1.35rem; font-weight: 800; margin: 0; }
-  .sf-hero .sub { color: rgba(255,255,255,.75); font-size: .9rem; }
-  .sf-switch { display: inline-flex; align-items: center; gap: .25rem; background: rgba(255,255,255,.12); border-radius: 999px; padding: .25rem; }
-  .sf-switch a, .sf-switch span { color: #fff; padding: .35rem .8rem; border-radius: 999px; font-weight: 600; font-size: .9rem; }
-  .sf-switch a:hover { background: rgba(255,255,255,.15); }
-  .sf-switch .now { background: #fff; color: #1d4ed8; }
-  .sf-stat { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); border-radius: 1rem; padding: 1rem 1.1rem; height: 100%; }
-  .sf-stat .lbl { font-size: .85rem; color: rgba(255,255,255,.8); display: flex; align-items: center; gap: .4rem; }
-  .sf-stat .val { font-size: 1.9rem; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
-  .sf-stat .val small { font-size: .5em; font-weight: 700; opacity: .7; margin-right: .2rem; }
-  .sf-stat.result { background: #fff; color: var(--ink); }
-  .sf-stat.result .lbl { color: var(--muted); }
-  .sf-chip { display: inline-flex; align-items: center; gap: .35rem; background: rgba(255,255,255,.14); border-radius: 999px; padding: .3rem .75rem; font-size: .85rem; }
-
-  .sf-card { background: #fff; border: 1px solid var(--line); border-radius: 1.1rem; padding: 1.25rem; height: 100%; box-shadow: 0 4px 14px rgba(15,23,42,.04); }
-  .sf-card h2 { font-size: 1.05rem; font-weight: 800; margin: 0 0 .9rem; display: flex; align-items: center; gap: .5rem; }
-  .sf-icon { width: 34px; height: 34px; border-radius: .6rem; display: inline-flex; align-items: center; justify-content: center; font-size: 1.05rem; }
-  .sf-big { font-size: 2rem; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
-  .sf-big small { font-size: .5em; color: var(--muted); font-weight: 700; margin-right: .2rem; }
-  .sf-muted { color: var(--muted); font-size: .88rem; }
-  .sf-list { list-style: none; padding: 0; margin: 0; }
-  .sf-list li { display: flex; align-items: flex-start; gap: .65rem; padding: .6rem 0; border-top: 1px solid var(--line); }
-  .sf-list li:first-child { border-top: 0; padding-top: 0; }
-  .sf-list .amt { margin-left: auto; font-weight: 700; white-space: nowrap; }
-  .sf-bar { height: 10px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
-  .sf-bar > div { height: 100%; border-radius: 999px; }
-
-  .sf-car { position: relative; overflow: hidden; }
-  .sf-car::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 5px; background: var(--car); }
-  .sf-car .plate { font-size: 1.25rem; font-weight: 800; }
-  .sf-car .row-stat { display: flex; justify-content: space-between; padding: .35rem 0; font-size: .95rem; }
-  .sf-car .row-stat b { white-space: nowrap; }
-  .sf-pill { display: inline-flex; align-items: center; gap: .3rem; border-radius: 999px; padding: .2rem .65rem; font-size: .8rem; font-weight: 700; }
-  .sf-good { color: var(--good); } .sf-bad { color: var(--bad); }
-  .sf-pill.sf-good { background: #dcfce7; } .sf-pill.sf-bad { background: #fee2e2; }
-  .sf-links { display: flex; flex-wrap: wrap; gap: .5rem; }
-  .sf-links a { display: inline-flex; align-items: center; gap: .4rem; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: .45rem .9rem; color: #334155; font-weight: 600; font-size: .88rem; box-shadow: 0 2px 6px rgba(15,23,42,.04); }
-  .sf-links a:hover { border-color: #1d4ed8; color: #1d4ed8; }
-  .sf-section { font-size: 1.05rem; font-weight: 800; margin: 1.5rem 0 .75rem; }
-</style>
+@include('business-finance.partials.simple-styles')
 
 <div class="sf">
   {{-- Hero --}}
@@ -110,6 +62,9 @@
         <div class="sf-stat">
           <div class="lbl"><i class="bi bi-arrow-down-circle"></i> Rent received</div>
           <div class="val"><small>LKR</small>{{ Money::whole($t['cash_in']) }}</div>
+          @if($t['late_cash_in'] > 0)
+            <div class="small mt-1" style="opacity:.85">incl. LKR {{ Money::whole($t['late_cash_in']) }} late rent for earlier months</div>
+          @endif
         </div>
       </div>
       <div class="col-12 col-md-4">
@@ -127,6 +82,11 @@
     </div>
 
     <div class="d-flex flex-wrap gap-2 mt-3">
+      @if($pl['history'])
+        <span class="sf-chip" style="background:#fff;color:#334155"><i class="bi bi-clock-history"></i> History · before the fresh start</span>
+      @elseif($pl['fresh_start'] && $period->start()->lessThan($pl['fresh_start']))
+        <span class="sf-chip"><i class="bi bi-flag"></i> Counting from {{ $pl['fresh_start']->format('d M Y') }}</span>
+      @endif
       <span class="sf-chip" title="Rent for the period minus repairs, minus 1/12 of yearly insurance and licence for each month">
         <i class="bi bi-graph-up-arrow"></i> Real profit: <b>LKR {{ Money::whole($t['mgmt_net']) }}</b>
       </span>
@@ -138,6 +98,80 @@
       @endif
     </div>
   </section>
+
+  {{-- Fresh start / business cash --}}
+  @php $isSuper = auth()->user()->isSuperAdmin(); @endphp
+  @if($businessCash)
+    @php $bc = $businessCash; @endphp
+    <div class="sf-card mb-3" style="height: auto">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+        <h2 class="mb-2"><span class="sf-icon" style="background:#dcfce7;color:#047857"><i class="bi bi-cash-stack"></i></span> Business cash since the fresh start</h2>
+        <span class="sf-muted">Started {{ $bc['start']->format('d M Y') }} with LKR {{ Money::whole($bc['opening']) }}
+          @if($isSuper)· <a href="#" data-bs-toggle="collapse" data-bs-target="#fresh-form">change</a>@endif
+        </span>
+      </div>
+      <div class="row g-3 align-items-center">
+        <div class="col-12 col-md-4">
+          <div class="sf-big {{ $bc['cash'] >= 0 ? 'sf-good' : 'sf-bad' }}"><small>LKR</small>{{ Money::whole($bc['cash']) }}</div>
+          <div class="sf-muted">The business should have this much now</div>
+        </div>
+        <div class="col-12 col-md-8">
+          <div class="d-flex flex-wrap gap-2 align-items-center small">
+            <span class="sf-pill" style="background:#f1f5f9;color:#334155">Started {{ Money::whole($bc['opening']) }}</span>
+            <span>+</span><span class="sf-pill" style="background:#e0f2fe;color:#075985">Rent {{ Money::whole($bc['cash_in']) }}</span>
+            <span>−</span><span class="sf-pill" style="background:#ffedd5;color:#9a3412">Spent {{ Money::whole($bc['cash_out']) }}</span>
+            <span>−</span><span class="sf-pill" style="background:#f3e8ff;color:#6b21a8">Personal {{ Money::whole($bc['drawings']) }}</span>
+          </div>
+          <div class="d-flex flex-wrap gap-4 mt-3">
+            <div><div class="sf-muted">In reserve funds</div><div class="fw-bold">LKR {{ Money::whole($bc['reserves']) }}</div></div>
+            <div><div class="sf-muted">Free to use</div><div class="fw-bold {{ $bc['free'] >= 0 ? '' : 'sf-bad' }}">LKR {{ Money::whole($bc['free']) }}</div></div>
+            <div><div class="sf-muted">Real profit so far</div><div class="fw-bold {{ $bc['profit'] >= 0 ? 'sf-good' : 'sf-bad' }}">LKR {{ Money::whole($bc['profit']) }}</div></div>
+          </div>
+        </div>
+      </div>
+      @if($bc['cash'] < 0)
+        <div class="alert alert-warning py-2 small mt-3 mb-0">The business has paid out more than it has received since the fresh start. Record the rent you have received on the Payments page; if it is all recorded, rent must come in before anything can be saved.</div>
+      @elseif($bc['free'] < 0)
+        <div class="alert alert-warning py-2 small mt-3 mb-0">More is set aside in the savings funds than the business has in cash. Check the savings fund entries, or record the rent you have received.</div>
+      @endif
+    </div>
+  @elseif($isSuper)
+    <div class="sf-card mb-3" style="height: auto; border: 2px dashed #93c5fd; background: #f8fbff">
+      <h2><span class="sf-icon" style="background:#dbeafe;color:#1d4ed8"><i class="bi bi-flag"></i></span> Start fresh</h2>
+      <p class="sf-muted mb-2">Treat a date as the business's new beginning. From then on, only new rent and expenses are counted, starting from the cash you have on that day. Old records stay as history and are never changed.</p>
+      <button class="btn btn-primary btn-sm rounded-pill px-3" type="button" data-bs-toggle="collapse" data-bs-target="#fresh-form">Set the fresh start</button>
+    </div>
+  @endif
+
+  @if($isSuper)
+    <div class="collapse mb-3 {{ $errors->has('start_date') || $errors->has('opening_cash') ? 'show' : '' }}" id="fresh-form">
+      <div class="sf-card" style="height: auto">
+        <form method="post" action="{{ route('business-finance.fresh-start.update') }}" class="row g-2 align-items-end">
+          @csrf @method('PUT')
+          <div class="col-6 col-md-3">
+            <label class="form-label small fw-semibold" for="fs-date">Fresh start date</label>
+            <input id="fs-date" type="date" name="start_date" max="{{ now()->toDateString() }}" class="form-control form-control-sm" value="{{ old('start_date', ($businessCash['start'] ?? now())->toDateString()) }}" required>
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label small fw-semibold" for="fs-cash">Business cash on that day (LKR)</label>
+            <input id="fs-cash" type="number" step="0.01" min="0" name="opening_cash" class="form-control form-control-sm" value="{{ old('opening_cash', $businessCash['opening'] ?? 0) }}" required>
+          </div>
+          <div class="col-12 col-md-6 d-flex gap-2">
+            <button class="btn btn-primary btn-sm">Save</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="this.form.reset()" data-bs-toggle="collapse" data-bs-target="#fresh-form">Cancel</button>
+          </div>
+          @error('start_date')<div class="col-12 text-danger small">{{ $message }}</div>@enderror
+          @error('opening_cash')<div class="col-12 text-danger small">{{ $message }}</div>@enderror
+        </form>
+        @if($businessCash)
+          <form method="post" action="{{ route('business-finance.fresh-start.destroy') }}" class="mt-2" onsubmit="return confirm('Remove the fresh start? All old records will be counted again.')">
+            @csrf @method('DELETE')
+            <button class="btn btn-link btn-sm text-danger px-0">Remove the fresh start</button>
+          </form>
+        @endif
+      </div>
+    </div>
+  @endif
 
   <nav class="sf-links mb-3" aria-label="Business Finance sections">
     <a href="{{ route('business-finance.renewals.index') }}"><i class="bi bi-shield-check"></i> Insurance &amp; Licence</a>
@@ -234,6 +268,9 @@
               @endif
             </div>
             <div class="row-stat"><span class="sf-muted">Rent received</span><b>LKR {{ Money::whole($r['cash_in']) }}</b></div>
+            @if($r['late_cash_in'] > 0)
+              <div class="small sf-muted text-end" style="margin-top:-4px">incl. LKR {{ Money::whole($r['late_cash_in']) }} late rent for earlier months</div>
+            @endif
             <div class="row-stat"><span class="sf-muted">Spent</span><b>LKR {{ Money::whole($r['cash_out'] + $r['finance_paid']) }}</b></div>
             <div class="row-stat border-top pt-2 mt-1"><span class="fw-semibold">Money left</span><b class="{{ $carLeft >= 0 ? 'sf-good' : 'sf-bad' }}">LKR {{ Money::whole($carLeft) }}</b></div>
             @if($collected !== null)

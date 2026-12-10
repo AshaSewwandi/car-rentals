@@ -11,8 +11,11 @@ final class Period
     private ?string $fromYm = null;
     private ?string $toYm = null;
 
-    public function __construct(public readonly int $year, public readonly ?int $month = null)
+    public readonly ?int $month;
+
+    public function __construct(public readonly int $year, ?int $month = null)
     {
+        $this->month = $month ?: null;
     }
 
     public static function fromRequest(Request $request): self
@@ -28,7 +31,19 @@ final class Period
             ? ($data['month'] ?? null)
             : ($year === now()->year ? now()->month : null);
 
-        return new self($year, $month !== null ? (int) $month : null);
+        // An empty month ("All Year") must stay null: (int) '' would be 0,
+        // which Carbon reads as December of the previous year.
+        return new self($year, $month !== null && $month !== '' ? (int) $month : null);
+    }
+
+    /** A range of months, inclusive, e.g. between('2026-12', '2027-03'). */
+    public static function between(string $fromYm, string $toYm): self
+    {
+        $period = new self((int) substr($toYm, 0, 4));
+        $period->fromYm = $fromYm;
+        $period->toYm = max($fromYm, $toYm);
+
+        return $period;
     }
 
     /** The 12 full months before the current month. */

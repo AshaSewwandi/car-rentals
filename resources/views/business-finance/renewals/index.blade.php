@@ -17,6 +17,7 @@
 <div class="bf-page">
   @include('business-finance.partials.header')
 
+  <div class="mb-2"><a href="{{ route('business-finance.renewals.index') }}" class="btn btn-outline-primary btn-sm">← Simple view</a></div>
   <h5 class="mb-1">Insurance, licence &amp; rent targets</h5>
   <div class="bf-scope mb-3">
     Management P&amp;L spreads each annual cost evenly: premium ÷ 12 and licence ÷ 12 per month.

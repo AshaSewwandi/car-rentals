@@ -18,6 +18,8 @@
       <div class="bf-scope">Closing balance = opening balance + contributions + transfers in − withdrawals − transfers out. Reserve movements are not expenses.</div>
     </div>
     <form method="get" class="d-flex gap-2 align-items-end">
+      <input type="hidden" name="view" value="full">
+      <a href="{{ route('business-finance.reserves.index') }}" class="btn btn-outline-primary btn-sm">← Simple view</a>
       <div>
         <label class="form-label small fw-semibold mb-0" for="r-year">Year</label>
         <select id="r-year" name="year" class="form-select form-select-sm">

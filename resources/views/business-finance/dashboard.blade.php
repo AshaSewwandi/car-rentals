@@ -353,12 +353,17 @@
               @forelse($pl['payments'] as $p)
                 <tr>
                   <td>{{ $allVehicles->firstWhere('id', $p->vehicle_id)?->plate_no }}</td>
-                  <td>{{ \Carbon\Carbon::createFromFormat('!Y-m', $p->month)->format('M Y') }}</td>
+                  <td>
+                    {{ \Carbon\Carbon::createFromFormat('!Y-m', $p->month)->format('M Y') }}
+                    @if($p->bf_paid_for_earlier_month)
+                      <div class="small text-muted">received in {{ $p->paid_date->format('M Y') }}</div>
+                    @endif
+                  </td>
                   <td>{{ $p->due_date?->format('d M Y') }}</td>
                   <td class="bf-num">{{ Money::lkr($p->amount, false) }}</td>
                   <td class="bf-num">{{ $p->paid_amount !== null ? Money::lkr($p->paid_amount, false) : '—' }}</td>
                   <td>{{ $p->paid_date?->format('d M Y') ?? '—' }}</td>
-                  <td>@include('business-finance.partials.payment-status', ['status' => $p->bf_status])</td>
+                  <td>@include('business-finance.partials.payment-status', ['status' => $p->bf_status, 'daysLate' => $p->bf_days_late])</td>
                 </tr>
               @empty
                 <tr><td colspan="7" class="text-muted">No rental payments in this period.</td></tr>
