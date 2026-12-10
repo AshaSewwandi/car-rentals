@@ -23,6 +23,8 @@
       </div>
     </div>
     <form method="get" class="d-flex gap-2 align-items-end">
+      <input type="hidden" name="view" value="full">
+      <a href="{{ route('business-finance.vehicles.show', $vehicle->id) }}" class="btn btn-outline-primary btn-sm">← Simple view</a>
       <div>
         <label class="form-label small fw-semibold mb-0" for="v-year">Year</label>
         <select id="v-year" name="year" class="form-select form-select-sm">
@@ -176,14 +178,19 @@
             <tbody>
               @forelse($pl['payments'] as $p)
                 <tr>
-                  <td>{{ $p->month }}</td>
+                  <td>
+                    {{ \Carbon\Carbon::createFromFormat('!Y-m', $p->month)->format('M Y') }}
+                    @if($p->bf_paid_for_earlier_month)
+                      <div class="small text-muted">received in {{ $p->paid_date->format('M Y') }}</div>
+                    @endif
+                  </td>
                   <td>{{ $p->rental?->customer?->name ?? '—' }}</td>
                   <td>{{ $p->due_date?->format('d M Y') }}</td>
                   <td class="bf-num">{{ Money::lkr($p->amount, false) }}</td>
                   <td class="bf-num">{{ $p->paid_amount !== null ? Money::lkr($p->paid_amount, false) : '—' }}</td>
                   <td>{{ $p->paid_date?->format('d M Y') ?? '—' }}</td>
                   <td>{{ $p->method ? ucfirst($p->method) : '—' }}</td>
-                  <td>@include('business-finance.partials.payment-status', ['status' => $p->bf_status])</td>
+                  <td>@include('business-finance.partials.payment-status', ['status' => $p->bf_status, 'daysLate' => $p->bf_days_late])</td>
                 </tr>
               @empty
                 <tr><td colspan="8" class="text-muted">No rental payments in this period.</td></tr>

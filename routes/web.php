@@ -153,6 +153,7 @@ Route::middleware('auth')->group(function () {
             Route::delete('/reserves/movements/{movement}', [BusinessFinance\ReserveController::class, 'destroyMovement'])->name('reserves.movements.destroy');
             Route::put('/reserves/funds/{fund}', [BusinessFinance\ReserveController::class, 'updateFund'])->name('reserves.funds.update');
             Route::put('/renewals/settings/{vehicle}', [BusinessFinance\RenewalController::class, 'updateSettings'])->whereNumber('vehicle')->name('renewals.settings.update');
+            Route::post('/renewals/renewed/{vehicle}', [BusinessFinance\RenewalController::class, 'markRenewed'])->whereNumber('vehicle')->name('renewals.renewed');
             Route::post('/renewals/vehicles', [BusinessFinance\RenewalController::class, 'addVehicle'])->name('renewals.vehicles.add');
             Route::delete('/renewals/vehicles/{vehicle}', [BusinessFinance\RenewalController::class, 'removeVehicle'])->whereNumber('vehicle')->name('renewals.vehicles.remove');
             Route::post('/growth/plans', [BusinessFinance\GrowthController::class, 'storePlan'])->name('growth.plans.store');
@@ -161,8 +162,12 @@ Route::middleware('auth')->group(function () {
             Route::post('/growth/plans/{plan}/purchase', [BusinessFinance\GrowthController::class, 'markPurchased'])->name('growth.plans.purchase');
             Route::post('/growth/plans/{plan}/installments', [BusinessFinance\GrowthController::class, 'storeInstallment'])->name('growth.installments.store');
             Route::delete('/growth/installments/{payment}', [BusinessFinance\GrowthController::class, 'destroyInstallment'])->name('growth.installments.destroy');
+            Route::put('/fresh-start', [BusinessFinance\FreshStartController::class, 'update'])->name('fresh-start.update');
+            Route::delete('/fresh-start', [BusinessFinance\FreshStartController::class, 'destroy'])->name('fresh-start.destroy');
             Route::post('/drawings', [BusinessFinance\DrawingController::class, 'store'])->name('drawings.store');
             Route::delete('/drawings/{drawing}', [BusinessFinance\DrawingController::class, 'destroy'])->name('drawings.destroy');
+            Route::post('/drawings/repayments', [BusinessFinance\DrawingController::class, 'storeRepayment'])->name('drawings.repayments.store');
+            Route::delete('/drawings/repayments/{repayment}', [BusinessFinance\DrawingController::class, 'destroyRepayment'])->name('drawings.repayments.destroy');
         });
     });
 

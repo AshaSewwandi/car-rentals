@@ -172,7 +172,13 @@ class GrowthAndDrawingsTest extends BusinessFinanceTestCase
         $this->plan();
         $admin = $this->user('admin');
 
-        $this->actingAs($admin)->get(route('business-finance.growth.index'))->assertOk()->assertSee('Test hatchback')->assertDontSee('CAV-3227');
+        $this->actingAs($admin)->get(route('business-finance.growth.index'))->assertOk()
+            ->assertSee('Grow the business')->assertSee('Test hatchback')->assertSee('Will its rent pay for it?')
+            ->assertDontSee('CAV-3227')->assertDontSee('Plan a new vehicle');
+        $this->actingAs($admin)->get(route('business-finance.growth.index', ['view' => 'full']))->assertOk()
+            ->assertSee('How each vehicle is doing')->assertSee('Test hatchback')->assertDontSee('CAV-3227');
+        $this->actingAs($this->user('super_admin'))->get(route('business-finance.growth.index'))->assertOk()
+            ->assertSee('Plan a new vehicle');
         $this->actingAs($admin)->get(route('business-finance.drawings.index'))->assertOk();
         $this->actingAs($admin)->get(route('business-finance.dashboard'))->assertOk();
 
@@ -180,5 +186,34 @@ class GrowthAndDrawingsTest extends BusinessFinanceTestCase
             'date' => '2026-06-01', 'amount' => 1000, 'source' => 'cash', 'purpose' => 'Test',
         ])->assertForbidden();
         $this->actingAs($admin)->post(route('business-finance.growth.plans.store'), [])->assertForbidden();
+    }
+
+    public function test_all_year_means_the_whole_year_not_december_of_last_year(): void
+    {
+        $request = \Illuminate\Http\Request::create('/', 'GET', ['year' => 2026]);
+        $request->merge(['month' => '']);
+        $period = \App\Services\BusinessFinance\Period::fromRequest($request);
+
+        $this->assertNull($period->month);
+        $this->assertSame('2026-01-01', $period->start()->toDateString());
+        $this->assertSame('2026-12-31', $period->end()->toDateString());
+        $this->assertNull((new \App\Services\BusinessFinance\Period(2026, 0))->month);
+    }
+
+    public function test_personal_money_page_has_a_simple_and_a_full_view(): void
+    {
+        \App\Services\BusinessFinance\FreshStart::set('2026-06-01', 0);
+        app(GrowthPlanner::class)->recordDrawing(['date' => '2026-06-10', 'amount' => 7500, 'source' => 'cash', 'purpose' => 'School fees'], null);
+        $super = $this->user('super_admin');
+
+        $this->actingAs($super)->get(route('business-finance.drawings.index'))
+            ->assertOk()->assertSee('Personal money')->assertSee('School fees')
+            ->assertSee('7,500')->assertSee('Safe to take now')->assertSee('I took money')->assertSee('I put money back');
+
+        $this->actingAs($super)->get(route('business-finance.drawings.index', ['view' => 'full', 'year' => 2026, 'month' => '']))
+            ->assertOk()->assertSee('Record a withdrawal')->assertSee('01 Jan 2026')->assertDontSee('01 Dec 2025');
+
+        $this->actingAs($this->user('admin'))->get(route('business-finance.drawings.index'))
+            ->assertOk()->assertDontSee('I put money back');
     }
 }

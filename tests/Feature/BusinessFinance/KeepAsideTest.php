@@ -97,4 +97,30 @@ class KeepAsideTest extends BusinessFinanceTestCase
             ->assertSee('Money to keep aside')
             ->assertSee('Each vehicle');
     }
+
+    public function test_savings_funds_page_has_a_simple_and_a_full_view(): void
+    {
+        $reserves = app(\App\Services\BusinessFinance\ReserveBalanceService::class);
+        $emergency = $reserves->funds()->firstWhere('key', 'emergency');
+        $reserves->record(['reserve_fund_id' => $emergency->id, 'type' => 'contribution', 'date' => '2026-06-10', 'amount' => 12000], null);
+
+        $super = $this->user('super_admin');
+        $this->actingAs($super)->get(route('business-finance.reserves.index'))
+            ->assertOk()
+            ->assertSee('Savings funds')
+            ->assertSee('Put money in')
+            ->assertSee('I used fund money for a bill')
+            ->assertSee('Put in · Emergency')
+            ->assertSee('12,000');
+
+        $this->actingAs($super)->get(route('business-finance.reserves.index', ['view' => 'full']))
+            ->assertOk()
+            ->assertSee('Fund balances')
+            ->assertSee('Simple view');
+
+        // Admins can look but not record.
+        $this->actingAs($this->user('admin'))->get(route('business-finance.reserves.index'))
+            ->assertOk()
+            ->assertDontSee('Record money in or out of a fund');
+    }
 }

@@ -56,9 +56,10 @@ class DashboardController extends Controller
             'forecast' => $dashboard->renewalForecast(),
             'upcoming' => $dashboard->upcomingPayments(12),
             'emergency' => $dashboard->emergencyBuffer(),
+            'businessCash' => $dashboard->businessCash(),
             'missingPlates' => $businessVehicles->missingPlates(),
             // Owner withdrawals are business-level, so only shown for all vehicles.
-            'drawingsTotal' => $selectedVehicle ? null : (float) $profitLoss->ownerDrawings($period)->sum('amount'),
+            'drawingsTotal' => $selectedVehicle ? null : $profitLoss->netOwnerDrawings($period),
         ]);
     }
 }

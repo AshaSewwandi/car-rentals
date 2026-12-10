@@ -15,9 +15,11 @@
   @include('business-finance.partials.header')
 
   {{-- 1. Profit analysis --}}
+  <div class="mb-2"><a href="{{ route('business-finance.growth.index') }}" class="btn btn-outline-primary btn-sm">← Simple view</a></div>
   <h5 class="mb-1">How each vehicle is doing</h5>
   <div class="bf-scope mb-2">
     Monthly averages for {{ $analysis['period']->label() }} (last 12 full months), counting only the months each vehicle was in the business.
+    @if($analysis['history'])<span class="badge text-bg-secondary">History before the fresh start · for reference only</span>@elseif($analysis['fresh_start'])<span class="badge text-bg-primary">Since the fresh start on {{ $analysis['fresh_start']->format('d M Y') }}</span>@endif
     <span class="bf-view-tag bf-view-mgmt">Management P&amp;L</span>
   </div>
 
@@ -80,6 +82,7 @@
       <div class="bf-kpi-label">Cash kept in the business per month</div>
       <div class="bf-kpi-value {{ Money::signClass($analysis['avg_monthly_cash_kept']) }}"><small>LKR</small> {{ Money::whole($analysis['avg_monthly_cash_kept']) }}</div>
       <div class="bf-kpi-note">What is really available to save for a new vehicle</div>
+      @if($analysis['fresh_start'])<div class="bf-kpi-note">{{ $analysis['saving_months'] > 0 ? 'Average of ' . $analysis['saving_months'] . ' full month(s) since the fresh start.' : 'No full month since the fresh start yet. Set a monthly saving target on the growth fund to plan now.' }}</div>@endif
     </div>
   </div>
 
@@ -102,7 +105,7 @@
       </div>
       <div class="col-md-4 bf-scope">
         Add savings as a <strong>contribution</strong> to the Business growth fund on the
-        <a href="{{ route('business-finance.reserves.index') }}">Business Reserves</a> page.
+        <a href="{{ route('business-finance.reserves.index') }}">Savings Funds</a> page.
         Set a monthly target there too; without one, plans assume you save the cash the business keeps each month.
       </div>
     </div>

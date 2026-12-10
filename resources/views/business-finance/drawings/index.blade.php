@@ -5,7 +5,8 @@
 @php
   $canEdit = auth()->user()->isSuperAdmin();
   $total = (float) $drawings->sum('amount');
-  $kept = $cashGain - $total;
+  $putBack = (float) $repayments->sum('amount');
+  $kept = $cashGain - $total + $putBack;
 @endphp
 
 @section('content')
@@ -18,6 +19,8 @@
       <div class="bf-scope">Money taken from the business for personal use. It reduces business cash but is <strong>not</strong> a business expense, so profit is not affected.</div>
     </div>
     <form method="get" class="d-flex gap-2 align-items-end">
+      <input type="hidden" name="view" value="full">
+      <a href="{{ route('business-finance.drawings.index') }}" class="btn btn-outline-primary btn-sm">← Simple view</a>
       <div>
         <label class="form-label small fw-semibold mb-0" for="d-year">Year</label>
         <select id="d-year" name="year" class="form-select form-select-sm">
@@ -53,7 +56,7 @@
       <div class="bf-eq-tile">
         <div class="bf-kpi-label">Taken for personal use</div>
         <div class="bf-kpi-value"><small>LKR</small> {{ Money::whole($total) }}</div>
-        <div class="bf-kpi-note">{{ $drawings->count() }} withdrawal(s)</div>
+        <div class="bf-kpi-note">{{ $drawings->count() }} withdrawal(s)@if($putBack > 0) · LKR {{ Money::whole($putBack) }} put back, so net LKR {{ Money::whole($total - $putBack) }}@endif</div>
       </div>
       <div class="bf-eq-op" aria-hidden="true">=</div>
       <div class="bf-eq-tile bf-eq-result">
@@ -130,5 +133,26 @@
       </table>
     </div>
   </div>
+  @if($repayments->isNotEmpty())
+    <div class="bf-card mt-3">
+      <div class="card-header px-3 py-2">Money put back · {{ $period->label() }}</div>
+      <div class="table-responsive">
+        <table class="table table-sm bf-table bf-nowrap mb-0">
+          <thead><tr><th>Date</th><th>For withdrawal</th><th>Put into</th><th class="bf-num">Amount</th></tr></thead>
+          <tbody>
+            @foreach($repayments as $r)
+              <tr>
+                <td>{{ $r->date->format('d M Y') }}</td>
+                <td class="bf-wrap">{{ $r->drawing ? $r->drawing->purpose . ' (' . $r->drawing->date->format('d M Y') . ')' : '—' }}</td>
+                <td>{{ $r->destination === 'reserve' ? ($r->fund?->name ?? 'Reserve fund') : 'Business cash' }}</td>
+                <td class="bf-num bf-pos">{{ Money::lkr($r->amount, false) }}</td>
+              </tr>
+            @endforeach
+          </tbody>
+          <tfoot><tr class="fw-bold"><td colspan="3">Total put back</td><td class="bf-num">{{ Money::lkr($putBack, false) }}</td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+  @endif
 </div>
 @endsection

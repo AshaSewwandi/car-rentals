@@ -47,7 +47,7 @@ class ProfitLossService
 {
     public const FIELDS = [
         'target', 'due', 'earned', 'outstanding',
-        'cash_in', 'cash_out',
+        'cash_in', 'late_cash_in', 'cash_out',
         'operating', 'insurance_alloc', 'licence_alloc', 'insurance_paid', 'licence_paid',
         'finance_paid', 'finance_interest',
         'mgmt_net', 'cash_net',
@@ -73,11 +73,21 @@ class ProfitLossService
         $start = $period->start()->toDateString();
         $end = $period->end()->toDateString();
 
+        // Fresh start: from that date only new money counts. A period that ends
+        // before it is shown as history, unfiltered.
+        $history = FreshStart::isHistory($period);
+        $floor = $history ? null : FreshStart::date();
+        $floorYm = $floor?->format('Y-m');
+        $floorDate = $floor?->toDateString();
+        $countFrom = $floorDate && $floorDate > $start ? $floorDate : $start;
+        $monthCounts = fn (string $ym) => !$floorYm || $ym >= $floorYm;
+        $dateCounts = fn (?string $date) => $date !== null && (!$floorDate || $date >= $floorDate);
+
         $grid = [];
         foreach ($vehicles as $vehicle) {
             $s = $vehicle->bf_settings;
             foreach ($months as $ym) {
-                $elapsed = $period->isElapsed($ym) && (!$s['business_since'] || $ym >= $s['business_since']);
+                $elapsed = $period->isElapsed($ym) && $monthCounts($ym) && (!$s['business_since'] || $ym >= $s['business_since']);
                 $grid[$vehicle->id][$ym] = array_fill_keys(self::FIELDS, 0.0) + ['categories' => []];
                 $grid[$vehicle->id][$ym]['target'] = $elapsed ? $s['monthly_rent_target'] : 0.0;
                 $grid[$vehicle->id][$ym]['insurance_alloc'] = $elapsed ? $s['insurance_premium'] / 12 : 0.0;
@@ -103,7 +113,9 @@ class ProfitLossService
             $paid = (float) ($p->paid_amount ?? 0);
             $amount = (float) $p->amount;
 
-            if (isset($grid[$p->vehicle_id][$p->month])) {
+            $p->setAttribute('bf_counted', $monthCounts($p->month) || $dateCounts($p->paid_date?->toDateString()));
+
+            if (isset($grid[$p->vehicle_id][$p->month]) && $monthCounts($p->month)) {
                 $cell = &$grid[$p->vehicle_id][$p->month];
                 $cell['due'] += $amount;
                 $cell['earned'] += $paid;
@@ -113,20 +125,29 @@ class ProfitLossService
                 unset($cell);
             }
 
-            if ($p->paid_date && $paid > 0) {
-                $paidYm = $p->paid_date->format('Y-m');
+            // Rent is earned in its rent month but is cash in the month it was
+            // actually received. A payment received in a later month than the
+            // rent month is "late rent" in the month it arrived.
+            $paidYm = $p->paid_date?->format('Y-m');
+            $p->setAttribute('bf_paid_for_earlier_month', $paidYm !== null && $p->month < $paidYm);
+
+            if ($p->paid_date && $paid > 0 && $dateCounts($p->paid_date->toDateString())) {
                 if (isset($grid[$p->vehicle_id][$paidYm])) {
                     $grid[$p->vehicle_id][$paidYm]['cash_in'] += $paid;
+                    if ($p->bf_paid_for_earlier_month) {
+                        $grid[$p->vehicle_id][$paidYm]['late_cash_in'] += $paid;
+                    }
                 }
             }
 
             $p->setAttribute('bf_status', self::paymentStatus($amount, $paid, $p->due_date?->toDateString(), $today));
+            $p->setAttribute('bf_days_late', self::daysLate($p->due_date?->toDateString(), $p->paid_date?->toDateString(), $paid >= $amount && $amount > 0, $today));
         }
 
         // --- Costs: vehicle_maintenances for business vehicles only ----------
         $expenses = VehicleMaintenance::query()
             ->whereIn('vehicle_id', $ids ?: [0])
-            ->whereBetween('service_date', [$start, $end])
+            ->whereBetween('service_date', [$countFrom, $end])
             ->orderBy('service_date')
             ->get()
             ->each(fn ($e) => $e->setAttribute('bf_category', ExpenseClassifier::classify($e->part_name)));
@@ -157,7 +178,7 @@ class ProfitLossService
         $financePayments = FinancePayment::query()
             ->with('plan')
             ->whereIn('vehicle_id', $ids ?: [0])
-            ->whereBetween('date', [$start, $end])
+            ->whereBetween('date', [$countFrom, $end])
             ->get();
 
         foreach ($financePayments as $fp) {
@@ -197,7 +218,9 @@ class ProfitLossService
             ? $expenses->where('bf_category', $category)->values()
             : $expenses;
         $result['filtered_expense_total'] = (float) $result['expenses']->sum('amount');
-        $result['payments'] = $payments;
+        $result['payments'] = $payments->where('bf_counted', true)->values();
+        $result['history'] = $history;
+        $result['fresh_start'] = $floor;
         $result['finance_payments'] = $financePayments;
 
         return $result;
@@ -208,9 +231,51 @@ class ProfitLossService
     {
         return OwnerDrawing::query()
             ->with('fund')
-            ->whereBetween('date', [$period->start()->toDateString(), $period->end()->toDateString()])
+            ->whereBetween('date', [self::countFrom($period), $period->end()->toDateString()])
             ->orderByDesc('date')
             ->get();
+    }
+
+    /** Money the owner put back into the business in a period. */
+    public function ownerRepayments(Period $period): Collection
+    {
+        return \App\Models\BusinessFinance\OwnerRepayment::query()
+            ->with(['fund', 'drawing'])
+            ->whereBetween('date', [self::countFrom($period), $period->end()->toDateString()])
+            ->orderByDesc('date')
+            ->get();
+    }
+
+    /** Personal money taken out minus money put back, for a period. */
+    public function netOwnerDrawings(Period $period): float
+    {
+        return (float) $this->ownerDrawings($period)->sum('amount') - (float) $this->ownerRepayments($period)->sum('amount');
+    }
+
+    /** First date that counts in a period: the fresh start date if it falls inside it. */
+    public static function countFrom(Period $period): string
+    {
+        $start = $period->start()->toDateString();
+        $fresh = FreshStart::isHistory($period) ? null : FreshStart::date()?->toDateString();
+
+        return $fresh && $fresh > $start ? $fresh : $start;
+    }
+
+    /**
+     * Days after the due date: until the payment date for a fully paid row,
+     * until today for one that is still not fully paid. 0 when on time.
+     */
+    public static function daysLate(?string $dueDate, ?string $paidDate, bool $fullyPaid, string $today): int
+    {
+        if ($dueDate === null) {
+            return 0;
+        }
+        $until = $fullyPaid ? $paidDate : $today;
+        if ($until === null || $until <= $dueDate) {
+            return 0;
+        }
+
+        return (int) \Carbon\Carbon::parse($dueDate)->diffInDays(\Carbon\Carbon::parse($until));
     }
 
     public static function paymentStatus(float $amount, float $paid, ?string $dueDate, string $today): string
