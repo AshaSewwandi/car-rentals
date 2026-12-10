@@ -184,17 +184,36 @@
             </div>
           @empty
           @endforelse
-          @if($vehicle->maintenance_next_service_date)
-            <div class="col-12 col-md-4">
-              <div class="p-3 rounded-3 h-100" style="background:#f8fafc">
-                <div class="fw-bold"><i class="bi bi-wrench-adjustable"></i> Next service</div>
-                <div class="sf-muted">{{ \Carbon\Carbon::parse($vehicle->maintenance_next_service_date)->format('d M Y') }}</div>
-              </div>
+          <div class="col-12 col-md-4">
+            <div class="p-3 rounded-3 h-100" style="background:{{ $service['overdue'] ? '#fef2f2' : '#f8fafc' }}">
+              <div class="fw-bold"><i class="bi bi-wrench-adjustable"></i> Next service</div>
+              @if($service['next'])
+                <div class="{{ $service['overdue'] ? 'sf-bad fw-semibold' : 'sf-muted' }}">
+                  @if($service['overdue'])
+                    Overdue · was due {{ $service['next']->format('d M Y') }}
+                  @else
+                    {{ $service['next']->format('d M Y') }} · in {{ $service['days'] }} days
+                  @endif
+                </div>
+              @else
+                <div class="sf-muted">No service marked yet</div>
+              @endif
+              @if($service['last_date'])
+                <div class="small sf-muted mt-1">
+                  Last: {{ $service['last_date']->format('d M Y') }}@if($service['last_type']) · {{ $service['last_type'] }}@endif
+                </div>
+                @if($service['km_since'] !== null)
+                  @php $kmPct = min(100, $service['km_since'] / max(1, $service['interval_km']) * 100); @endphp
+                  <div class="sf-bar mt-1" style="height:8px"><div style="width:{{ $kmPct }}%;background:{{ $service['overdue'] ? '#dc2626' : ($kmPct >= 80 ? '#d97706' : '#059669') }}"></div></div>
+                  <div class="small sf-muted">{{ number_format($service['km_since']) }} of {{ number_format($service['interval_km']) }} km driven</div>
+                @endif
+              @endif
+              @if($service['newer_maintenance'])
+                <div class="small mt-1" style="color:#b45309"><i class="bi bi-info-circle"></i> {{ \Carbon\Carbon::parse($service['newer_maintenance']->service_date)->format('d M Y') }} service is on Maintenance but not marked on DAGPS KM Logs.</div>
+              @endif
+              <a class="small" href="{{ route('gps-logs.index', ['vehicle_id' => $vehicle->id]) }}">Open DAGPS KM Logs <i class="bi bi-arrow-right"></i></a>
             </div>
-          @endif
-          @if($renewals->isEmpty() && !$vehicle->maintenance_next_service_date)
-            <div class="col-12 sf-muted">Nothing due in the next 12 months.</div>
-          @endif
+          </div>
         </div>
       </div>
     </div>

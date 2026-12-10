@@ -69,4 +69,9 @@ return [
     // Alert windows (days).
     'renewal_alert_days' => 45,
     'service_alert_days' => 30,
+
+    // Services follow the DAGPS KM Logs page: its service marks, and each car's
+    // maintenance km interval (5,000 km when not set). Only when there are no km
+    // logs since the last service is the next one estimated by date instead.
+    'service_fallback_months' => 3,
 ];

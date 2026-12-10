@@ -16,6 +16,13 @@ class DashboardService
     ) {
     }
 
+    private ?ServiceSchedule $serviceSchedule = null;
+
+    public function services(): ServiceSchedule
+    {
+        return $this->serviceSchedule ??= app(ServiceSchedule::class);
+    }
+
     /** Alerts for business vehicles only. Each: [level, title, detail, url?] */
     public function alerts(Collection $reserveSummary): array
     {
@@ -35,7 +42,7 @@ class DashboardService
                 if ($due) {
                     $days = (int) $today->diffInDays($due, false);
                     if ($days < 0) {
-                        $alerts[] = ['critical', "{$type} overdue - {$v->plate_no}", "Renewal date {$due->format('d M Y')} passed " . abs($days) . ' days ago. If it was renewed, update the date on the vehicle record.'];
+                        $alerts[] = ['critical', "{$type} overdue - {$v->plate_no}", "Renewal date {$due->format('d M Y')} passed " . abs($days) . ' days ago. If it was renewed, click Mark as renewed on the Insurance & Licence page.'];
                     } elseif ($days <= $renewalDays) {
                         $alerts[] = ['warning', "{$type} renewal due - {$v->plate_no}", "Due {$due->format('d M Y')} (in {$days} days). Expected about LKR " . number_format($amount, 2) . '.'];
                     }
@@ -45,12 +52,20 @@ class DashboardService
                 }
             }
 
-            if ($v->maintenance_next_service_date) {
-                $next = CarbonImmutable::parse($v->maintenance_next_service_date);
-                $days = (int) $today->diffInDays($next, false);
-                if ($days <= $serviceDays) {
-                    $alerts[] = [$days < 0 ? 'warning' : 'info', "Service " . ($days < 0 ? 'overdue' : 'due') . " - {$v->plate_no}", "Next service date {$next->format('d M Y')}."];
-                }
+            // Service: the same Service Tracker as the DAGPS KM Logs page.
+            $svc = $this->services()->forVehicle($v);
+            $newer = $svc['newer_maintenance']
+                ? ' A service on ' . CarbonImmutable::parse($svc['newer_maintenance']->service_date)->format('d M Y') . ' is on the Maintenance page but not marked on DAGPS KM Logs - mark it there if it was done.'
+                : '';
+            if (!$svc['last_date']) {
+                $alerts[] = ['info', "No service marked - {$v->plate_no}", 'Mark the last service on the DAGPS KM Logs page to get service reminders.' . $newer];
+            } elseif ($svc['overdue'] || $svc['days'] <= $serviceDays) {
+                $kmText = $svc['km_since'] !== null
+                    ? number_format($svc['km_since']) . ' of ' . number_format($svc['interval_km']) . ' km driven since the last service on ' . $svc['last_date']->format('d M Y') . '. '
+                    : '';
+                $alerts[] = $svc['overdue']
+                    ? ['warning', "Service overdue - {$v->plate_no}", $kmText . 'Was due ' . $svc['next']->format('d M Y') . '. When it is done, mark it on DAGPS KM Logs.' . $newer]
+                    : ['info', "Service due - {$v->plate_no}", $kmText . 'Next service about ' . $svc['next']->format('d M Y') . ' (in ' . $svc['days'] . ' days).' . $newer];
             }
         }
 
@@ -197,11 +212,8 @@ class DashboardService
         $overallService = (float) $services->avg('amount');
 
         foreach ($this->businessVehicles->all() as $v) {
-            if (!$v->maintenance_next_service_date) {
-                continue;
-            }
-            $due = CarbonImmutable::parse($v->maintenance_next_service_date);
-            if ($due->greaterThan($horizon)) {
+            $due = $this->services()->forVehicle($v)['next'];
+            if (!$due || $due->greaterThan($horizon)) {
                 continue;
             }
             $own = $services->where('vehicle_id', $v->id);
