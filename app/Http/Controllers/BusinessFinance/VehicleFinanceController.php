@@ -30,6 +30,7 @@ class VehicleFinanceController extends Controller
                 'period' => $period,
                 'pl' => $pl,
                 'r' => $pl['vehicles'][$model->id]['total'] ?? $pl['total'],
+                'service' => $dashboard->services()->forVehicle($model),
                 'renewals' => $dashboard->renewalForecast()->filter(fn ($f) => $f['vehicle']->id === $model->id)->values(),
                 'categories' => config('business_finance.expense_categories'),
                 'allVehicles' => $businessVehicles->all(),
