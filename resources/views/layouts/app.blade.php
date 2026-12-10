@@ -923,6 +923,9 @@
           @if(auth()->user()->canAccess('budget') && \Illuminate\Support\Facades\Route::has('budget.index'))
             <a class="mobile-admin-link" href="{{ route('budget.index') }}">Budget Planner</a>
           @endif
+          @if(auth()->user()->isDashboardAdmin() && auth()->user()->canAccess('business_finance') && \Illuminate\Support\Facades\Route::has('business-finance.dashboard'))
+            <a class="mobile-admin-link" href="{{ route('business-finance.dashboard') }}">R&amp;A Business Finance</a>
+          @endif
           @if(auth()->user()->canAccess('agreements') && \Illuminate\Support\Facades\Route::has('agreements.index'))
             <a class="mobile-admin-link" href="{{ route('agreements.index') }}">Agreements</a>
           @endif
@@ -1009,6 +1012,9 @@
           @endif
           @if(auth()->user()->canAccess('budget') && \Illuminate\Support\Facades\Route::has('budget.index'))
             <a class="menu-link {{ request()->routeIs('budget.*') ? 'active' : '' }}" href="{{ route('budget.index') }}"><span class="menu-dot"></span>Budget Planner</a>
+          @endif
+          @if(auth()->user()->isDashboardAdmin() && auth()->user()->canAccess('business_finance') && \Illuminate\Support\Facades\Route::has('business-finance.dashboard'))
+            <a class="menu-link {{ request()->routeIs('business-finance.*') ? 'active' : '' }}" href="{{ route('business-finance.dashboard') }}"><span class="menu-dot"></span>R&amp;A Business Finance</a>
           @endif
           @if((auth()->user()->canAccess('vehicle_maintenance') || auth()->user()->isPartner()) && \Illuminate\Support\Facades\Route::has('vehicle-maintenance.index'))
             <a class="menu-link {{ request()->routeIs('vehicle-maintenance.*') ? 'active' : '' }}" href="{{ route('vehicle-maintenance.index') }}"><span class="menu-dot"></span>Maintenance</a>

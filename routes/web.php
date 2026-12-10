@@ -6,6 +6,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\BudgetReportController;
+use App\Http\Controllers\BusinessFinance;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpenseController;
@@ -137,6 +138,34 @@ Route::middleware('auth')->group(function () {
         Route::post('/budget/groups/{group}/categories', [BudgetController::class, 'storeCategory'])->name('budget.categories.store');
         Route::put('/budget/categories/{category}', [BudgetController::class, 'updateCategory'])->name('budget.categories.update');
         Route::delete('/budget/categories/{category}', [BudgetController::class, 'destroyCategory'])->name('budget.categories.destroy');
+    });
+
+    // R&A Business Finance: business vehicles CAK-8043, CAK-9792, CAK-9010 only.
+    Route::prefix('business-finance')->name('business-finance.')->group(function () {
+        Route::middleware(['role:admin', 'permission:business_finance'])->group(function () {
+            Route::get('/', [BusinessFinance\DashboardController::class, 'index'])->name('dashboard');
+            Route::get('/vehicles/{vehicle}', [BusinessFinance\VehicleFinanceController::class, 'show'])->whereNumber('vehicle')->name('vehicles.show');
+            Route::get('/reserves', [BusinessFinance\ReserveController::class, 'index'])->name('reserves.index');
+            Route::get('/renewals', [BusinessFinance\RenewalController::class, 'index'])->name('renewals.index');
+            Route::get('/growth', [BusinessFinance\GrowthController::class, 'index'])->name('growth.index');
+            Route::get('/drawings', [BusinessFinance\DrawingController::class, 'index'])->name('drawings.index');
+        });
+        Route::middleware(['role:super_admin', 'permission:business_finance'])->group(function () {
+            Route::post('/reserves/movements', [BusinessFinance\ReserveController::class, 'storeMovement'])->name('reserves.movements.store');
+            Route::delete('/reserves/movements/{movement}', [BusinessFinance\ReserveController::class, 'destroyMovement'])->name('reserves.movements.destroy');
+            Route::put('/reserves/funds/{fund}', [BusinessFinance\ReserveController::class, 'updateFund'])->name('reserves.funds.update');
+            Route::put('/renewals/settings/{vehicle}', [BusinessFinance\RenewalController::class, 'updateSettings'])->whereNumber('vehicle')->name('renewals.settings.update');
+            Route::post('/renewals/vehicles', [BusinessFinance\RenewalController::class, 'addVehicle'])->name('renewals.vehicles.add');
+            Route::delete('/renewals/vehicles/{vehicle}', [BusinessFinance\RenewalController::class, 'removeVehicle'])->whereNumber('vehicle')->name('renewals.vehicles.remove');
+            Route::post('/growth/plans', [BusinessFinance\GrowthController::class, 'storePlan'])->name('growth.plans.store');
+            Route::put('/growth/plans/{plan}', [BusinessFinance\GrowthController::class, 'updatePlan'])->name('growth.plans.update');
+            Route::delete('/growth/plans/{plan}', [BusinessFinance\GrowthController::class, 'destroyPlan'])->name('growth.plans.destroy');
+            Route::post('/growth/plans/{plan}/purchase', [BusinessFinance\GrowthController::class, 'markPurchased'])->name('growth.plans.purchase');
+            Route::post('/growth/plans/{plan}/installments', [BusinessFinance\GrowthController::class, 'storeInstallment'])->name('growth.installments.store');
+            Route::delete('/growth/installments/{payment}', [BusinessFinance\GrowthController::class, 'destroyInstallment'])->name('growth.installments.destroy');
+            Route::post('/drawings', [BusinessFinance\DrawingController::class, 'store'])->name('drawings.store');
+            Route::delete('/drawings/{drawing}', [BusinessFinance\DrawingController::class, 'destroy'])->name('drawings.destroy');
+        });
     });
 
     Route::middleware('permission:vehicle_maintenance')->group(function () {
